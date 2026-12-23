@@ -199,7 +199,7 @@ internal class MangaDexParser(context: MangaLoaderContext) : FlexibleMangaParser
 			SortOrder.POPULARITY_ASC -> "[followedCount]=asc"
 			SortOrder.ADDED -> "[createdAt]=desc"
 			SortOrder.ADDED_ASC -> "[createdAt]=asc"
-			SortOrder.RELEVANCE -> "&order[relevance]=desc"
+			SortOrder.RELEVANCE -> "[relevance]=desc"
 			else -> "[latestUploadedChapter]=desc"
 		}
 

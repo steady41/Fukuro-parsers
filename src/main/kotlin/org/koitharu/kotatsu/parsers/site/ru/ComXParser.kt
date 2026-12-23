@@ -31,7 +31,7 @@ internal class ComXParser(context: MangaLoaderContext) :
 	}
 
 	init {
-		context.cookieJar.insertCookies(domain, "adt-accepted", "1")
+		context.cookieJar.insertCookies(domain, "adt-accepted=1")
 	}
 
 	override val availableSortOrders: Set<SortOrder> = EnumSet.of(SortOrder.UPDATED)

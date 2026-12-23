@@ -380,8 +380,9 @@ internal abstract class MangaFireParser(
 
             doc.select("ul li a").withIndex().forEach { (i, it) ->
                 val date = it.select("span").getOrNull(1)?.ownText() ?: ""
-                chapterElements[i].attr("upload-date", date)
-                chapterElements[i].attr("other-title", it.attr("title"))
+                val chapter = chapterElements.getOrNull(i) ?: return@forEach
+                chapter.attr("upload-date", date)
+                chapter.attr("other-title", it.attr("title"))
             }
         }
 

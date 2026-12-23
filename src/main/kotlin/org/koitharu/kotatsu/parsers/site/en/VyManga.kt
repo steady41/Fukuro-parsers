@@ -14,7 +14,7 @@ import java.util.*
 internal class VyManga(context: MangaLoaderContext) :
 	PagedMangaParser(context, MangaParserSource.VYMANGA, pageSize = 36) {
 
-	override val configKeyDomain: ConfigKey.Domain = ConfigKey.Domain("vymanga.net")
+	override val configKeyDomain: ConfigKey.Domain = ConfigKey.Domain("mangavyvy.net")
 
 	override fun onCreateConfig(keys: MutableCollection<ConfigKey<*>>) {
 		super.onCreateConfig(keys)
@@ -87,26 +87,26 @@ internal class VyManga(context: MangaLoaderContext) :
 
 			filter.tags.forEach { tag ->
 				append("&genre[]=")
-				append(tag.key)
+				append(tag.key.urlEncoded())
 			}
 
 			filter.tagsExclude.forEach { tagsExclude ->
 				append("&exclude_genre[]=")
-				append(tagsExclude.key)
+				append(tagsExclude.key.urlEncoded())
 			}
 
 			append("&page=")
 			append(page.toString())
 		}
 		val doc = webClient.httpGet(url).parseHtml()
-		return doc.select(".comic-item").map { div ->
+		return doc.select(".comic-card").map { div ->
 			val href = div.selectFirstOrThrow("a").attrAsRelativeUrl("href")
 			Manga(
 				id = generateUid(href),
 				url = href,
 				publicUrl = href.toAbsoluteUrl(domain),
-				coverUrl = div.selectFirst(".comic-image img")?.src(),
-				title = div.selectFirst(".comic-title")?.text().orEmpty(),
+				coverUrl = div.selectFirst("img")?.src(),
+				title = div.selectFirst("h3")?.text().orEmpty(),
 				altTitles = emptySet(),
 				rating = RATING_UNKNOWN,
 				tags = emptySet(),
@@ -120,10 +120,10 @@ internal class VyManga(context: MangaLoaderContext) :
 
 	private suspend fun fetchAvailableTags(): Set<MangaTag> {
 		val doc = webClient.httpGet("https://$domain/search").parseHtml()
-		return doc.select("#advance-search .check-genre .d-flex").mapToSet {
+		return doc.select("#advance-search .check-genre span.checkbox-genre").mapToSet {
 			MangaTag(
-				key = it.selectFirstOrThrow(".checkbox-genre").attr("data-value"),
-				title = it.selectFirstOrThrow("label").text(),
+				key = it.attr("data-value"),
+				title = it.text(),
 				source = source,
 			)
 		}
@@ -133,21 +133,21 @@ internal class VyManga(context: MangaLoaderContext) :
 		val doc = webClient.httpGet(manga.url.toAbsoluteUrl(domain)).parseHtml()
 		val simpleDateFormat = SimpleDateFormat("MMM dd, yyy", sourceLocale)
 		return manga.copy(
-			tags = doc.select("div.col-md-7 p a[href*=genre]").mapToSet { a ->
+			tags = doc.select("div.div-manga dl a[href*=genre]").mapToSet { a ->
 				MangaTag(
 					key = a.attr("href").substringAfterLast('/'),
 					title = a.text(),
 					source = source,
 				)
 			},
-			description = doc.selectFirst("div.summary p.content")?.text().orEmpty(),
-			state = when (doc.selectLast("div.col-md-7 p:contains(Status) span")?.text()?.lowercase()) {
+			description = doc.selectFirst("div.summary .content")?.text().orEmpty(),
+			state = when (doc.selectLast("div.v2-hero-head span[class*='rounded-full']")?.text()?.lowercase()) {
 				"ongoing" -> MangaState.ONGOING
 				"completed" -> MangaState.FINISHED
 				else -> null
 			},
-			rating = doc.selectFirst("div.col-md-7 p:contains(Rating)")?.text()?.substringAfterLast(':')
-				?.substringBefore('/')?.toFloat() ?: RATING_UNKNOWN,
+			rating = doc.selectFirst("div.v2-hero-head span:has(i.fa-star)")?.text()?.substringBefore('/')
+				?.trim()?.toFloat() ?: RATING_UNKNOWN,
 			chapters = doc.select("div.list div.list-group a").mapChapters(reversed = true) { i, a ->
 				val url = a.attrAsRelativeUrl("href")
 				MangaChapter(
@@ -159,7 +159,7 @@ internal class VyManga(context: MangaLoaderContext) :
 					scanlator = null,
 					uploadDate = parseChapterDate(
 						simpleDateFormat,
-						a.selectFirst("p")?.text(),
+						a.selectFirst(".v2-ch-date")?.text(),
 					),
 					branch = null,
 					source = source,

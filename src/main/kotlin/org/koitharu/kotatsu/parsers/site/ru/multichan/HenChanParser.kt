@@ -31,7 +31,7 @@ internal class HenChanParser(context: MangaLoaderContext) : ChanParser(context, 
 	override suspend fun getDetails(manga: Manga): Manga {
 		val doc = webClient.httpGet(manga.url.toAbsoluteUrl(domain)).parseHtml()
 		val root = doc.body().requireElementById("dle-content")
-		val readLink = manga.url.replace("manga", "online")
+		val readLink = manga.url.replaceFirst("/manga/", "/online/")
 		return manga.copy(
 			description = root.getElementById("description")?.html()?.substringBeforeLast("<div"),
 			largeCoverUrl = root.getElementById("cover")?.absUrl("src"),

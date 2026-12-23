@@ -8,7 +8,7 @@ import java.util.*
 
 @MangaSourceParser("ANZMANGASHD", "AnzMangasHd", "es")
 internal class AnzMangasHd(context: MangaLoaderContext) :
-	MmrcmsParser(context, MangaParserSource.ANZMANGASHD, "www.anzmangashd.com") {
+	MmrcmsParser(context, MangaParserSource.ANZMANGASHD, "www.anzmanga25.com") {
 	override val sourceLocale: Locale = Locale.ENGLISH
 	override val selectState = "dt:contains(Estado)"
 	override val selectAlt = "dt:contains(Otros nombres)"

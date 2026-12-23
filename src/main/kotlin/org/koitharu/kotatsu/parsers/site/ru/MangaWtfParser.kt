@@ -78,7 +78,7 @@ internal class MangaWtfParser(
 					url.addQueryParameter("labelsInclude", filter.tags.joinToString(",") { it.key })
 				}
 				if (filter.tagsExclude.isNotEmpty()) {
-					url.addQueryParameter("labelsExclude", filter.tags.joinToString(",") { it.key })
+					url.addQueryParameter("labelsExclude", filter.tagsExclude.joinToString(",") { it.key })
 				}
 				if (filter.states.isNotEmpty()) {
 					url.addQueryParameter(

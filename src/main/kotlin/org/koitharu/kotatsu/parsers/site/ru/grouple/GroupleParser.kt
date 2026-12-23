@@ -71,7 +71,7 @@ internal abstract class GroupleParser(
     override val authUrl: String
         get() {
             val targetUri = "https://${domain}/".urlEncoded()
-            return "https://3.grouple.co/internal/auth/sso?siteId=$siteId&=targetUri=$targetUri"
+            return "https://3.grouple.co/internal/auth/sso?siteId=$siteId&targetUri=$targetUri"
         }
 
     override suspend fun isAuthorized(): Boolean = hasAuthCookie()
@@ -327,8 +327,8 @@ internal abstract class GroupleParser(
 
     override suspend fun getRelatedManga(seed: Manga): List<Manga> {
         val doc = webClient.httpGet(seed.url.toAbsoluteUrl(domain)).parseHtml()
-        val root = doc.body().requireElementById("mangaBox").select("h4").first { it.ownText() == RELATED_TITLE }
-            .nextElementSibling() ?: doc.parseFailed("Cannot find root")
+        val root = doc.body().requireElementById("mangaBox").select("h4").firstOrNull { it.ownText() == RELATED_TITLE }
+            ?.nextElementSibling() ?: doc.parseFailed("Cannot find root")
         return root.select("div.tile").mapNotNull(::parseManga)
     }
 
@@ -361,11 +361,11 @@ internal abstract class GroupleParser(
         url.addQueryParameter("q", filter.query)
         url.addQueryParameter("offset", offset.toString())
         filter.tags.forEach { tag ->
-            val tagId = requireNotNull(tagsMap[tag.title.lowercase()]) { "Tag ${tag.title} not found" }
+            val tagId = tagsMap[tag.title.lowercase()] ?: return@forEach
             url.addQueryParameter(tagId, "in")
         }
         filter.tagsExclude.forEach { tag ->
-            val tagId = requireNotNull(tagsMap[tag.title.lowercase()]) { "Tag ${tag.title} not found" }
+            val tagId = tagsMap[tag.title.lowercase()] ?: return@forEach
             url.addQueryParameter(tagId, "ex")
         }
         url.addQueryParameter(

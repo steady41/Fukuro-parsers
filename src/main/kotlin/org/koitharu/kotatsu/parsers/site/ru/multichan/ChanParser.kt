@@ -138,7 +138,7 @@ internal abstract class ChanParser(
 
 	private suspend fun fetchAvailableTags(): Set<MangaTag> {
 		val domain = domain
-		val doc = webClient.httpGet("https://$domain/mostfavorites&sort=manga").parseHtml()
+		val doc = webClient.httpGet("https://$domain/mostfavorites?sort=manga").parseHtml()
 		val root = doc.body().selectFirst("div.main_fon")?.getElementById("side")
 			?.select("ul")?.last() ?: doc.parseFailed("Cannot find root")
 		return root.select("li.sidetag").mapToSet { li ->

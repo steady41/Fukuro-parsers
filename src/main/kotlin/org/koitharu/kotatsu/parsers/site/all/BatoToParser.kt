@@ -223,10 +223,10 @@ internal class BatoToParser(context: MangaLoaderContext) : PagedMangaParser(
 		val author = attrs["Authors:"]?.textOrNull()
 		return manga.copy(
 			title = root.selectFirst("h3.item-title")?.text() ?: manga.title,
-			contentRating = if (root.selectFirst("alert")?.getElementsContainingOwnText("NSFW").isNullOrEmpty()) {
-				ContentRating.ADULT
-			} else {
+			contentRating = if (root.selectFirst(".alert")?.getElementsContainingOwnText("NSFW").isNullOrEmpty()) {
 				ContentRating.SAFE
+			} else {
+				ContentRating.ADULT
 			},
 			largeCoverUrl = details.selectFirst("img[src]")?.absUrl("src"),
 			description = details.getElementById("limit-height-body-summary")

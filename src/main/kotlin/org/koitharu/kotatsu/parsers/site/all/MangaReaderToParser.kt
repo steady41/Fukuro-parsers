@@ -179,7 +179,7 @@ internal class MangaReaderToParser(context: MangaLoaderContext) :
 			.joinToString { it.ownText().replace(", ", " ") }.nullIfEmpty()
 
 		return manga.copy(
-			title = document.selectFirst("h2.manga-name")!!.ownText(),
+			title = document.selectFirst("h2.manga-name")?.ownText() ?: manga.title,
 			altTitles = setOfNotNull(document.selectFirst("div.manga-name-or")?.ownTextOrNull()),
 			rating = document.selectFirst("div.anisc-info .item:contains(score:) > .name")
 				?.text()?.toFloatOrNull()?.div(10) ?: RATING_UNKNOWN,
@@ -223,13 +223,13 @@ internal class MangaReaderToParser(context: MangaLoaderContext) :
 
 		document.select(".chapters-list-ul > ul").forEach { ul ->
 			ul.select("li.chapter-item").reversed().forEach { li ->
-				val a = li.selectFirst("a")!!
+				val a = li.selectFirst("a") ?: return@forEach
 
 				chapters.add(
 					MangaChapter(
 						id = generateUid(a.attrAsRelativeUrl("href")),
 						title = a.attrOrNull("title"),
-						number = li.attr("data-number").toFloat(),
+						number = li.attr("data-number").toFloatOrNull() ?: 0f,
 						volume = 0,
 						url = a.attrAsRelativeUrl("href"),
 						scanlator = null,
@@ -243,8 +243,8 @@ internal class MangaReaderToParser(context: MangaLoaderContext) :
 		val numRegex = Regex("""(\d+)""")
 		document.select(".volume-list-ul div.lang-volumes").forEach { div ->
 			div.select("div.item > div.manga-poster").reversed().forEach { vol ->
-				val url = vol.selectFirst("a")!!.attrAsRelativeUrl("href")
-				val name = vol.selectFirst("span")!!.ownText()
+				val url = vol.selectFirst("a")?.attrAsRelativeUrl("href") ?: return@forEach
+				val name = vol.selectFirst("span")?.ownText() ?: return@forEach
 				chapters.add(
 					MangaChapter(
 						id = generateUid(url),
@@ -271,11 +271,10 @@ internal class MangaReaderToParser(context: MangaLoaderContext) :
 	}
 
 	override suspend fun getPages(chapter: MangaChapter): List<MangaPage> {
-		val typeAndId = webClient.httpGet(chapter.url.toAbsoluteUrl(domain))
+		val wrapper = webClient.httpGet(chapter.url.toAbsoluteUrl(domain))
 			.parseHtml()
-			.selectFirst("#wrapper")!!.run {
-				"${attr("data-reading-by")}/${attr("data-reading-id")}"
-			}
+			.selectFirst("#wrapper") ?: return emptyList()
+		val typeAndId = "${wrapper.attr("data-reading-by")}/${wrapper.attr("data-reading-id")}"
 		val document = webClient.httpGet("https://$domain/ajax/image/list/$typeAndId?quality=high")
 			.parseJson()
 			.getString("html")

@@ -46,7 +46,7 @@ internal abstract class OneMangaParser(
 				),
 				rating = RATING_UNKNOWN,
 				tags = emptySet(),
-				authors = setOf(author),
+				authors = setOfNotNull(author.nullIfEmpty()),
 				description = doc.selectLast("div.elementor-widget-text-editor ul li")?.text().orEmpty(),
 				state = null,
 				source = source,

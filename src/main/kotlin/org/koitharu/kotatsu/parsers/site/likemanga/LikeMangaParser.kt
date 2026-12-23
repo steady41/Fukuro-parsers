@@ -138,7 +138,7 @@ internal abstract class LikeMangaParser(
 
 	override suspend fun getDetails(manga: Manga): Manga {
 		val doc = webClient.httpGet(manga.url.toAbsoluteUrl(domain)).parseHtml()
-		val mangaId = manga.url.toAbsoluteUrl(domain).removeSuffix("/").substringAfterLast("-").toInt()
+		val mangaId = manga.url.toAbsoluteUrl(domain).removeSuffix("/").substringAfterLast("-").toIntOrNull() ?: 0
 		val maxPageChapterSelect = doc.getElementById("nav_list_chapter_id_detail")?.select("a:not(.next)")
 		var maxPageChapter = 1
 		if (!maxPageChapterSelect.isNullOrEmpty()) {
@@ -230,7 +230,7 @@ internal abstract class LikeMangaParser(
 				MangaChapter(
 					id = generateUid(url),
 					title = li.selectFirstOrThrow("a").text(),
-					number = chapNum.toFloat(),
+					number = chapNum.toFloatOrNull() ?: 0f,
 					volume = 0,
 					url = url,
 					scanlator = null,

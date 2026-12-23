@@ -10,7 +10,7 @@ import java.text.SimpleDateFormat
 
 @MangaSourceParser("HOTCOMICS", "HotComics", "en")
 internal class HotComics(context: MangaLoaderContext) :
-	HotComicsParser(context, MangaParserSource.HOTCOMICS, "hotcomics.me/en") {
+	HotComicsParser(context, MangaParserSource.HOTCOMICS, "hotcomics.io/en") {
 	
 	override suspend fun getDetails(manga: Manga): Manga {
 		val mangaUrl = manga.url.toAbsoluteUrl(domain)

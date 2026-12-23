@@ -283,7 +283,7 @@ internal abstract class LineWebtoonsParser(
 			builder.addQueryParameter("v", "1")
 		}
 		builder.addQueryParameter("language", languageCode)
-			.addQueryParameter("locale", "languageCode")
+			.addQueryParameter("locale", languageCode)
 			.addQueryParameter("platform", "APP_ANDROID")
 		signer.makeEncryptUrl(builder)
 		return builder.build()

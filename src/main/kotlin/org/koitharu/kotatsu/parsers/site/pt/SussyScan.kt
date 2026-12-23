@@ -23,12 +23,10 @@ import org.koitharu.kotatsu.parsers.model.RATING_UNKNOWN
 import org.koitharu.kotatsu.parsers.model.SortOrder
 import org.koitharu.kotatsu.parsers.util.generateUid
 import org.koitharu.kotatsu.parsers.util.json.mapJSON
-import org.koitharu.kotatsu.parsers.util.json.mapJSONNotNull
 import org.koitharu.kotatsu.parsers.util.oneOrThrowIfMany
 import org.koitharu.kotatsu.parsers.util.parseJson
-import org.koitharu.kotatsu.parsers.util.parseSafe
 import org.koitharu.kotatsu.parsers.util.toTitleCase
-import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
 import java.util.EnumSet
 
 @MangaSourceParser("SUSSYSCAN", "SussyScan", "pt")
@@ -38,9 +36,9 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 	pageSize = 24,
 	searchPageSize = 15,
 ) {
-	override val configKeyDomain = ConfigKey.Domain("sussytoons.wtf")
-	private val apiUrl = "https://api.sussytoons.wtf"
-	private val cdnUrl = "https://cdn.sussytoons.site"
+	override val configKeyDomain = ConfigKey.Domain("vegitoons.black")
+	private val apiUrl = "https://api.vegitoons.black"
+	private val cdnUrl = "$apiUrl/cdn"
 	private val scanId = 1
 
 	override val availableSortOrders: Set<SortOrder> = EnumSet.of(
@@ -82,8 +80,6 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 			.add("scan-id", scanId.toString())
 			.build()
 
-	private val chapterDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", sourceLocale)
-
 	override suspend fun getListPage(page: Int, order: SortOrder, filter: MangaListFilter): List<Manga> {
 		val genId = when {
 			filter.types.oneOrThrowIfMany() == ContentType.HENTAI -> "5"
@@ -101,14 +97,14 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 				SortOrder.POPULARITY_WEEK,
 				SortOrder.POPULARITY_MONTH,
 			) -> {
-				val period = when (order) {
-					SortOrder.POPULARITY_TODAY -> "dia"
-					SortOrder.POPULARITY_WEEK -> "semana"
-					SortOrder.POPULARITY_MONTH -> "mes"
-					else -> "geral" // all time
+				val rankingType = when (order) {
+					SortOrder.POPULARITY_TODAY -> "visualizacoes_hoje"
+					SortOrder.POPULARITY_WEEK -> "visualizacoes_semana"
+					SortOrder.POPULARITY_MONTH -> "visualizacoes_mes"
+					else -> "visualizacoes_geral" // all time
 				}
 				"$apiUrl/obras/ranking".toHttpUrl().newBuilder()
-					.addQueryParameter("periodo", period)
+					.addQueryParameter("tipo", rankingType)
 					.addQueryParameter("limite", pageSize.toString())
 					.addQueryParameter("pagina", page.toString())
 					.addQueryParameter("gen_id", genId)
@@ -116,7 +112,7 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 			}
 			// Default to updated
 			else -> {
-				"$apiUrl/obras/novos-capitulos".toHttpUrl().newBuilder()
+				"$apiUrl/obras/atualizacoes".toHttpUrl().newBuilder()
 					.addQueryParameter("limite", pageSize.toString())
 					.addQueryParameter("pagina", page.toString())
 					.addQueryParameter("gen_id", genId)
@@ -125,23 +121,28 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 		}
 
 		val response = webClient.httpGet(url, apiHeaders).parseJson()
-		val results = response.optJSONArray("resultados") ?: return emptyList()
+		val results = response.optJSONArray("obras")
+			?: response.optJSONArray("resultados")
+			?: return emptyList()
 		return results.mapJSON { parseMangaFromJson(it) }
 	}
 
 	private fun buildSearchUrl(page: Int, filter: MangaListFilter): HttpUrl {
-		val builder = "$apiUrl/obras".toHttpUrl().newBuilder()
-			.addQueryParameter("obr_nome", filter.query ?: "")
+		val builder = "$apiUrl/obras/buscar".toHttpUrl().newBuilder()
 			.addQueryParameter("limite", "15")
 			.addQueryParameter("pagina", page.toString())
+
+		filter.query?.takeIf { it.isNotEmpty() }?.let {
+			builder.addQueryParameter("busca", it)
+		}
 
 		val isHentai = filter.types.firstOrNull() == ContentType.HENTAI
 
 		if (isHentai) builder.addQueryParameter("gen_id", "5") else builder.addQueryParameter("todos_generos", "true")
 
 		// Add tags
-		filter.tags.forEach { tag ->
-			builder.addQueryParameter("tags[]", tag.key)
+		if (filter.tags.isNotEmpty()) {
+			builder.addQueryParameter("tag_ids", filter.tags.joinToString(",") { it.key })
 		}
 
 		// Add format (content type)
@@ -185,8 +186,10 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 			else -> ""
 		}
 
-		val isNsfw = json.optBoolean("obr_mais_18", false)
-		val rating = json.optString("rating").toFloatOrNull()?.div(5f) ?: RATING_UNKNOWN
+		val isNsfw = json.optBoolean("obr_mais_18", false) ||
+			json.optJSONObject("genero")?.optInt("gen_id") == 5
+		val rating = json.optDouble("media_rating", 0.0).takeIf { it > 0.0 }?.div(10.0)?.toFloat()
+			?: RATING_UNKNOWN
 
 		return Manga(
 			id = generateUid(id.toLong()),
@@ -210,7 +213,8 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 	override suspend fun getDetails(manga: Manga): Manga {
 		val mangaId = manga.url.substringAfter("/obra/").substringBefore("/")
 		val response = webClient.httpGet("$apiUrl/obras/$mangaId", apiHeaders).parseJson()
-		val mangaJson = response.optJSONObject("resultado") ?: throw Exception("Manga not found")
+		val mangaJson = response.optJSONObject("resultado") ?: response
+		if (!mangaJson.has("obr_id")) throw Exception("Manga not found")
 
 		val description = mangaJson.optString("obr_descricao")
 			.replace(Regex("</?strong>"), "")
@@ -247,7 +251,9 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 	private fun parseChapter(json: JSONObject): MangaChapter {
 		val chapterId = json.getInt("cap_id")
 		val chapterName = json.getString("cap_nome")
-		val chapterDate = json.optString("cap_lancado_em")
+		val chapterDate = json.optString("cap_criado_em").ifEmpty {
+			json.optString("cap_lancado_em")
+		}
 
 		val chapterNumber = json.optDouble("cap_numero").let {
 			if (it > 0) it.toFloat() else {
@@ -264,17 +270,21 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 			title = chapterName,
 			number = chapterNumber,
 			url = "/capitulo/$chapterId",
-			uploadDate = chapterDateFormat.parseSafe(chapterDate),
+			uploadDate = parseIsoDate(chapterDate),
 			source = source,
-			volume = 0,
+			volume = json.optInt("cap_volume", 0),
 			scanlator = null,
 			branch = null,
 		)
 	}
 
+	private fun parseIsoDate(value: String): Long = runCatching {
+		OffsetDateTime.parse(value).toInstant().toEpochMilli()
+	}.getOrDefault(0L)
+
 	private fun parseStatus(status: String): MangaState? = when (status.lowercase()) {
 		"em andamento" -> MangaState.ONGOING
-		"completo" -> MangaState.FINISHED
+		"completo", "concluído", "concluido" -> MangaState.FINISHED
 		"hiato" -> MangaState.PAUSED
 		"cancelado" -> MangaState.ABANDONED
 		else -> null
@@ -283,73 +293,53 @@ internal class SussyScan(context: MangaLoaderContext) : PagedMangaParser(
 	override suspend fun getPages(chapter: MangaChapter): List<MangaPage> {
 		val chapterId = chapter.url.substringAfter("/capitulo/")
 
-		val pageHeaders = apiHeaders.newBuilder()
-			.build()
-
 		// Fetch chapter data from API
-		val apiPath = "c9812736812/$chapterId"
-		val response = webClient.httpGet("$apiUrl/$apiPath", pageHeaders).parseJson()
-		val chapterData = response.optJSONObject("resultado") ?: throw Exception("Chapter data not found")
+		val response = webClient.httpGet("$apiUrl/capitulos/$chapterId", apiHeaders).parseJson()
+		val chapterData = response.optJSONObject("resultado") ?: response
 
 		// Parse pages from the response
 		val pagesArray = chapterData.optJSONArray("cap_paginas")
 			?: chapterData.optJSONArray("paginas")
 			?: throw Exception("No pages found in chapter")
 
-		val mangaId = chapterData.optJSONObject("obra")?.optInt("obr_id")
-			?: throw Exception("Manga ID not found")
-
-		val chapterNumber = chapterData.optDouble("cap_numero").let { num ->
-			when {
-				num > 0 -> {
-					if (num % 1 == 0.0) num.toInt().toString() else num.toString().replace(".", "_")
-				}
-
-				else -> {
-					chapterData.optString("cap_nome", "")
-						.substringAfter("Capítulo ", "")
-						.substringBefore(" ")
-						.replace(",", ".")
-						.replace(".", "_")
-						.ifEmpty { "0" }
-				}
+		val pages = ArrayList<MangaPage>(pagesArray.length())
+		for (i in 0 until pagesArray.length()) {
+			val pageSrc = when (val pageJson = pagesArray.opt(i)) {
+				// New API returns plain URL strings
+				is String -> pageJson
+				// Older API returned objects like {"src": "..."}
+				is JSONObject -> pageJson.optString("src").ifEmpty { pageJson.optString("url") }
+				else -> ""
 			}
-		}
 
-		return pagesArray.mapJSONNotNull { pageJson ->
-			val pageSrc = pageJson.optString("src")
-
-			if (pageSrc.isEmpty()) return@mapJSONNotNull null
+			if (pageSrc.isEmpty()) continue
 
 			val imageUrl = when {
 				// Already a full URL
 				pageSrc.startsWith("http") -> pageSrc
-				// WordPress manga path, looks like: "manga_.../hash/001.webp"
-				pageSrc.startsWith("manga_") -> "$cdnUrl/wp-content/uploads/WP-manga/data/$pageSrc"
-				// WordPress legacy path: "wp-content/uploads/..."
-				pageSrc.startsWith("wp-content") -> "$cdnUrl/$pageSrc"
-				// Simple filename (like "001.webp")
-				else -> {
-					val safeChapterNumber = chapterNumber.replace(".", "_")
-					"$cdnUrl/scans/$scanId/obras/$mangaId/capitulos/$safeChapterNumber/$pageSrc"
-				}
+				pageSrc.startsWith("//") -> "https:$pageSrc"
+				else -> "$cdnUrl/${pageSrc.trimStart('/')}"
 			}
 
-			MangaPage(
-				id = generateUid(imageUrl),
-				url = imageUrl,
-				source = source,
-				preview = null,
+			pages.add(
+				MangaPage(
+					id = generateUid(imageUrl),
+					url = imageUrl,
+					source = source,
+					preview = null,
+				),
 			)
 		}
+		return pages
 	}
 
 	private suspend fun fetchAvailableTags(): Set<MangaTag> {
 		val url = "$apiUrl/tags".toHttpUrl().newBuilder()
+			.addQueryParameter("limite", "100")
 			.build()
 
 		val response = webClient.httpGet(url, apiHeaders).parseJson()
-		val tagsArray = response.optJSONArray("resultados")
+		val tagsArray = response.optJSONArray("tags") ?: response.optJSONArray("resultados")
 
 		if (tagsArray == null) return emptySet()
 

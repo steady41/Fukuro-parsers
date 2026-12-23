@@ -8,6 +8,7 @@ import org.koitharu.kotatsu.parsers.model.*
 import org.koitharu.kotatsu.parsers.util.generateUid
 import org.koitharu.kotatsu.parsers.util.parseHtml
 import org.koitharu.kotatsu.parsers.util.selectFirstOrThrow
+import org.koitharu.kotatsu.parsers.util.toAbsoluteUrl
 import org.koitharu.kotatsu.parsers.util.parseSafe
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -89,7 +90,7 @@ internal class HoloEarthParser(context: MangaLoaderContext) :
 	}
 
 	override suspend fun getDetails(manga: Manga): Manga {
-		val doc = webClient.httpGet(manga.url).parseHtml()
+		val doc = webClient.httpGet(manga.url.toAbsoluteUrl(domain)).parseHtml()
 		val dateFormat = SimpleDateFormat("yyyy.MM.dd", Locale.US)
 		val root = doc.body().selectFirstOrThrow(".manga-detail__wrapper")
 		val coverUrl = root.selectFirstOrThrow(".manga-detail__thumb img").attr("src")
@@ -122,7 +123,7 @@ internal class HoloEarthParser(context: MangaLoaderContext) :
 
 
 	override suspend fun getPages(chapter: MangaChapter): List<MangaPage> {
-		val doc = webClient.httpGet(chapter.url).parseHtml()
+		val doc = webClient.httpGet(chapter.url.toAbsoluteUrl(domain)).parseHtml()
 		val imageList = doc.body().selectFirstOrThrow(".manga-detail__swiper-wrapper")
 		val images = imageList.select(".manga-detail__swiper-slide").reversed()
 

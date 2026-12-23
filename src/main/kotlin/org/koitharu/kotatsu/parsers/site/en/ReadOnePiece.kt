@@ -13,7 +13,7 @@ internal class ReadOnePiece(context: MangaLoaderContext) :
 	SinglePageMangaParser(context, MangaParserSource.READONEPIECE) {
 
 	override val configKeyDomain: ConfigKey.Domain
-		get() = ConfigKey.Domain("ww11.readonepiece.com")
+		get() = ConfigKey.Domain("ww13.readonepiece.com")
 
 	override val availableSortOrders: Set<SortOrder> = EnumSet.of(SortOrder.RELEVANCE)
 

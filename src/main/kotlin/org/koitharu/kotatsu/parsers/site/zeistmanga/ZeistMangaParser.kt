@@ -14,7 +14,7 @@ import org.koitharu.kotatsu.parsers.model.*
 import org.koitharu.kotatsu.parsers.util.*
 import org.koitharu.kotatsu.parsers.util.json.asTypedList
 import org.koitharu.kotatsu.parsers.util.json.getStringOrNull
-import org.koitharu.kotatsu.parsers.util.json.mapJSON
+import org.koitharu.kotatsu.parsers.util.json.mapJSONNotNull
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -152,11 +152,11 @@ internal abstract class ZeistMangaParser(
 	}
 
 	protected open fun parseMangaList(json: JSONArray): List<Manga> {
-		return json.mapJSON { j ->
+		return json.mapJSONNotNull { j ->
 			val name = j.getJSONObject("title").getString("\$t")
 			val href =
-				j.getJSONArray("link").asTypedList<JSONObject>().first { it.getString("rel") == "alternate" }
-					.getString("href")
+				j.getJSONArray("link").asTypedList<JSONObject>().firstOrNull { it.getString("rel") == "alternate" }
+					?.getString("href") ?: return@mapJSONNotNull null
 			val urlImg = if (j.toString().contains("media\$thumbnail")) {
 				j.getJSONObject("media\$thumbnail").getStringOrNull("url")
 					?.replace("""/s.+?-c/""".toRegex(), "/w600/")
@@ -284,8 +284,8 @@ internal abstract class ZeistMangaParser(
 		return json.mapIndexedNotNull { i, j ->
 			val name = j.getJSONObject("title").getString("\$t")
 			val href =
-				j.getJSONArray("link").asTypedList<JSONObject>().first { it.getString("rel") == "alternate" }
-					.getString("href")
+				j.getJSONArray("link").asTypedList<JSONObject>().firstOrNull { it.getString("rel") == "alternate" }
+					?.getString("href") ?: return@mapIndexedNotNull null
 			val dateText = j.getJSONObject("published").getString("\$t").substringBefore("T")
 			val slug = mangaUrl.substringAfterLast('/')
 			val slugChapter = href.substringAfterLast('/')

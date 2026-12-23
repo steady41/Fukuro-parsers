@@ -217,8 +217,8 @@ internal abstract class NineMangaParser(
 		status.contains("Laufende") -> MangaState.ONGOING
 		status.contains("Abgeschlossen") -> MangaState.FINISHED
 		//pt
-		status.contains("Completo") -> MangaState.ONGOING
-		status.contains("Em tradução") -> MangaState.FINISHED
+		status.contains("Completo") -> MangaState.FINISHED
+		status.contains("Em tradução") -> MangaState.ONGOING
 		//it
 		status.contains("In corso") -> MangaState.ONGOING
 		status.contains("Completato") -> MangaState.FINISHED
@@ -233,9 +233,9 @@ internal abstract class NineMangaParser(
 
 		if (dateWords.size == 3) {
 			if (dateWords[1].contains(",")) {
-				SimpleDateFormat("MMM d, yyyy", Locale.ENGLISH).parseSafe(date)
+				return SimpleDateFormat("MMM d, yyyy", Locale.ENGLISH).parseSafe(date)
 			} else {
-				val timeAgo = Integer.parseInt(dateWords[0])
+				val timeAgo = dateWords[0].toIntOrNull() ?: return 0L
 				return Calendar.getInstance().apply {
 					when (dateWords[1]) {
 						"minutes" -> Calendar.MINUTE // EN-FR

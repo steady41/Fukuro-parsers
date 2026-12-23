@@ -584,6 +584,7 @@ internal abstract class MadaraParser(
 				in finished -> MangaState.FINISHED
 				in abandoned -> MangaState.ABANDONED
 				in paused -> MangaState.PAUSED
+				in upcoming -> MangaState.UPCOMING
 				else -> null
 			}
 		}
